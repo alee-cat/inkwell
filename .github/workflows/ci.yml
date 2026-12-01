@@ -55,6 +55,8 @@ jobs:
           --health-retries 5
     env:
       DATABASE_URL: postgresql://inkwell:inkwell@localhost:5432/inkwell_test
+      ACCESS_TOKEN_SECRET: ci-test-access-secret
+      REFRESH_TOKEN_SECRET: ci-test-refresh-secret
     # Set once for the whole job. Every Prisma command (generate
     # included) loads prisma.config.ts, which refuses to run without
     # DATABASE_URL, and the tests need it to reach the database above.
@@ -137,10 +139,9 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     env:
-          env:
-            DATABASE_URL: postgresql://inkwell:inkwell@localhost:5432/inkwell_test
-            ACCESS_TOKEN_SECRET: ci-test-access-secret
-            REFRESH_TOKEN_SECRET: ci-test-refresh-secret
+      DATABASE_URL: postgresql://inkwell:inkwell@localhost:5432/inkwell_test
+      ACCESS_TOKEN_SECRET: ci-test-access-secret
+      REFRESH_TOKEN_SECRET: ci-test-refresh-secret
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

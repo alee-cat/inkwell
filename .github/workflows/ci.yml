@@ -142,6 +142,7 @@ jobs:
       DATABASE_URL: postgresql://inkwell:inkwell@localhost:5432/inkwell_test
       ACCESS_TOKEN_SECRET: ci-test-access-secret
       REFRESH_TOKEN_SECRET: ci-test-refresh-secret
+      AUTH_RATE_LIMIT_MAX: "100"
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

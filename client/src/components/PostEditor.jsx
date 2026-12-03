@@ -1,98 +1,70 @@
-// client/src/components/PostEditor.jsx — full, updated
+// client/src/components/__tests__/PostEditor.test.jsx
+//
+// A component integration test: renders PostEditor for real, simulates
+// real user interaction, and mocks only the network boundary (fetch) —
+// everything else (React state, event handlers, rendering) is real.
+//
+// Lecture 22: PostEditor now reads the signed-in user from AuthProvider,
+// so the test renders it inside one, with a user already signed in.
 
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { getToken, getUser } from "../lib/auth";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Routes, Route } from "react-router-dom";
+import { vi, test, expect, beforeEach } from "vitest";
+import { PostEditor } from "../PostEditor";
+import { AuthProvider } from "../AuthProvider";
+import { saveToken, saveUser } from "../../lib/auth";
 
-const STATES = { IDLE: "idle", EDITING: "editing", PUBLISHING: "publishing" };
+beforeEach(() => {
+  localStorage.clear();
+  saveToken("test-token");
+  saveUser({ id: "u1", displayName: "Ada" });
+  globalThis.fetch = vi.fn();
+});
 
-export function PostEditor() {
-  const [status, setStatus] = useState(STATES.IDLE);
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
-  const [errorMessage, setErrorMessage] = useState(null);
-  const navigate = useNavigate();
-
-  async function handlePublish() {
-    setStatus(STATES.PUBLISHING);
-    setErrorMessage(null);
-
-    try {
-      const response = await fetch("/api/posts", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${getToken()}`,
-        },
-        // authorId added here: without it every publish attempt fails
-        // server-side (see the auth.js note above).
-        body: JSON.stringify({ title, body, authorId: getUser()?.id }),
-      });
-
-      if (!response.ok) {
-        const { error } = await response.json();
-        setErrorMessage(error.message);
-        setStatus(STATES.EDITING);
-        return;
-      }
-
-      navigate("/");
-    } catch {
-      setErrorMessage("Something went wrong. Please try again.");
-      setStatus(STATES.EDITING);
-    }
-  }
-
-  return (
-    <div>
-      {/* h1 added: no page in the app has had one since Lecture 7's
-          Router rewrite dropped Lecture 1's placeholder — a real
-          accessibility violation the axe-core check below catches. */}
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">Write a new post</h1>
-      <form
-        className="space-y-4"
-        onSubmit={(e) => { e.preventDefault(); handlePublish(); }}
-      >
-        <div>
-          <label htmlFor="post-title" className="block text-sm font-medium text-gray-700">
-            Title
-          </label>
-          <input
-            id="post-title"
-            value={title}
-            onChange={(e) => { setTitle(e.target.value); setStatus(STATES.EDITING); }}
-            className="mt-1 block w-full rounded border-gray-300 shadow-sm"
-            aria-describedby={errorMessage ? "post-error" : undefined}
-          />
-        </div>
-
-        <div>
-          <label htmlFor="post-body" className="block text-sm font-medium text-gray-700">
-            Body
-          </label>
-          <textarea
-            id="post-body"
-            value={body}
-            onChange={(e) => { setBody(e.target.value); setStatus(STATES.EDITING); }}
-            rows={10}
-            className="mt-1 block w-full rounded border-gray-300 shadow-sm"
-          />
-        </div>
-
-        {errorMessage && (
-          <p id="post-error" role="alert" className="text-sm text-red-600">
-            {errorMessage}
-          </p>
-        )}
-
-        <button
-          type="submit"
-          disabled={status === STATES.PUBLISHING}
-          className="w-full md:w-auto min-h-[44px] rounded bg-indigo-600 px-4 py-2 text-white disabled:opacity-50"
-        >
-          {status === STATES.PUBLISHING ? "Publishing…" : "Publish"}
-        </button>
-      </form>
-    </div>
+function renderEditor() {
+  render(
+    <AuthProvider>
+      <MemoryRouter initialEntries={["/write"]}>
+        <Routes>
+          <Route path="/write" element={<PostEditor />} />
+          <Route path="/login" element={<p>Login page</p>} />
+        </Routes>
+      </MemoryRouter>
+    </AuthProvider>,
   );
 }
+
+test("shows an error message anchored to the form when publish fails", async () => {
+  globalThis.fetch.mockResolvedValue({
+    ok: false,
+    status: 400,
+    json: async () => ({ error: { message: "Title is required." } }),
+  });
+
+  renderEditor();
+
+  await userEvent.type(screen.getByLabelText(/body/i), "Some content");
+  await userEvent.click(screen.getByRole("button", { name: /publish/i }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Title is required.",
+  );
+});
+
+test("signs the user out and goes to the login page when the token has expired", async () => {
+  globalThis.fetch.mockResolvedValue({
+    ok: false,
+    status: 401,
+    json: async () => ({ error: { code: "UNAUTHENTICATED" } }),
+  });
+
+  renderEditor();
+
+  await userEvent.type(screen.getByLabelText(/title/i), "Hello");
+  await userEvent.type(screen.getByLabelText(/body/i), "World");
+  await userEvent.click(screen.getByRole("button", { name: /publish/i }));
+
+  expect(await screen.findByText("Login page")).toBeInTheDocument();
+  expect(localStorage.getItem("inkwell_access_token")).toBeNull();
+});

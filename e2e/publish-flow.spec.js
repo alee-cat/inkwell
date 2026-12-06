@@ -40,7 +40,7 @@ for (const viewport of viewports) {
       await page.getByRole("button", { name: "Register" }).click();
 
       await expect(page).toHaveURL("http://localhost:5173/");
-      await expect(page.getByText(`Signed in as${displayName}`)).toBeVisible();
+      await expect(page.getByText(`Signed in as ${displayName}`)).toBeVisible();
 
       // Publish a post.
       await page.getByRole("link", { name: "Write", exact: true }).click();
@@ -53,7 +53,7 @@ for (const viewport of viewports) {
       await expect(page).toHaveURL("http://localhost:5173/");
       const post = page.getByRole("listitem").filter({ hasText: title });
       await expect(post.getByRole("heading", { name: title })).toBeVisible();
-      await expect(post.getByText(`By${displayName}`)).toBeVisible();
+      await expect(post.getByText(`By ${displayName}`)).toBeVisible();
 
       // Log out: the signed-in links disappear.
       await page.getByRole("button", { name: "Log out" }).click();
@@ -67,7 +67,7 @@ for (const viewport of viewports) {
       await page.getByRole("button", { name: "Log In" }).click();
 
       await expect(page).toHaveURL("http://localhost:5173/");
-      await expect(page.getByText(`Signed in as${displayName}`)).toBeVisible();
+      await expect(page.getByText(`Signed in as ${displayName}`)).toBeVisible();
     });
   });
 }
